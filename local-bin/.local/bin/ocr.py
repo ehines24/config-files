@@ -5,13 +5,18 @@ from PIL import Image, ImageEnhance
 import ollama
 
 def extract_text_from_image(image_path, model_name="qwen2.5vl:7b", enhance_contrast=True):
+    MILLON = 1000000 
     try:
         # 1. Open and resize the image by 25%
         with Image.open(image_path) as img:
             width, height = img.size
+            resize = (width * height >= (3 * MILLON)) # Resize if more than 3 megapixels
             new_size = (int(width * 0.25), int(height * 0.25))
-            resized_img = img.resize(new_size, Image.Resampling.LANCZOS)
-            
+            if resize:
+                resized_img = img.resize(new_size, Image.Resampling.LANCZOS)
+            else:
+                resized_img = img 
+
             # Optional: Boost contrast slightly to mimic ImageMagick's normalize
             if enhance_contrast:
                 enhancer = ImageEnhance.Contrast(resized_img)
@@ -24,7 +29,10 @@ def extract_text_from_image(image_path, model_name="qwen2.5vl:7b", enhance_contr
             optimized_img.save(img_byte_arr, format='JPEG')
             image_bytes = img_byte_arr.getvalue()
 
-        print(f"Processing {image_path} (Resized to {new_size[0]}x{new_size[1]})...\n")
+        if resize:
+            print(f"Processing {image_path} (Resized to {new_size[0]}x{new_size[1]})...")
+        else:
+            print(f"Processing {image_path} (Image is small. Keeping original size.)...")
 
         # 2. Send the image bytes directly to Ollama
         response = ollama.chat(
